@@ -1,9 +1,9 @@
 
-name: Build MOCHI Android APK
+name: Build MOCHI Companion 12.0 APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -20,31 +20,25 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract Android project ZIP
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
-          unzip -q mochi-companion-12.0.zip -d android-project
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Find Gradle wrapper
-        run: |
-          GRADLEW=$(find android-project -type f -name gradlew -print -quit)
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: gradlew not found inside ZIP"
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$GRADLEW")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-          chmod +x "$GRADLEW"
+      - name: Setup Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
 
-      - name: Build Android APK
+      - name: Extract MOCHI project
         run: |
-          cd "$PROJECT_DIR"
-          ./gradlew assembleDebug
+          unzip -q "mochi-companion-12.0.zip" -d extracted
+
+      - name: Build Debug APK
+        working-directory: extracted/android
+        run: gradle assembleDebug --stacktrace --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MOCHI-Android-APK
-          path: android-project/**/app/build/outputs/apk/debug/*.apk
+          name: MOCHI-12-Android-APK
+          path: extracted/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
