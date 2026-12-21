@@ -4,8 +4,6 @@ name: Build MOCHI Android APK
 on:
   push:
     branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
@@ -22,18 +20,31 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Extract Android project ZIP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          unzip -q mochi-companion-12.0.zip -d android-project
 
-      - name: Grant permission to Gradle
-        run: chmod +x gradlew
+      - name: Find Gradle wrapper
+        run: |
+          GRADLEW=$(find android-project -type f -name gradlew -print -quit)
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: gradlew not found inside ZIP"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$GRADLEW")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          chmod +x "$GRADLEW"
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
+      - name: Build Android APK
+        run: |
+          cd "$PROJECT_DIR"
+          ./gradlew assembleDebug
 
-      - name: Upload MOCHI APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MOCHI-Android-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: android-project/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
